@@ -1,33 +1,61 @@
-# Stockroom móvil — Foro 2 · Firebase Spark
+# Stockroom móvil · Grupo Dtech
 
-Versión 2.1.0 para continuar la actividad sin tarjeta ni plan Blaze. Conserva el proyecto Firebase creado, Authentication por correo/Google y Firestore. No usa Cloud Functions, Cloud Storage ni un servidor de pago.
+Aplicación React Native / Expo SDK 55 con Firebase Authentication y Firestore compartido con [Stockroom web](https://github.com/j0su22/dps941-stockroom-web).
 
-## Continuar desde la versión anterior
+## Integrantes
 
-1. Extrae este paquete en una carpeta nueva.
-2. Copia tu `.env` ya completado a la raíz. No lo publiques.
-3. Ejecuta `npm ci`.
-4. Publica las reglas incluidas, carga los datos sintéticos y prueba la app siguiendo [CONFIGURACION_FIREBASE.md](docs/CONFIGURACION_FIREBASE.md).
-
-El repositorio remoto no fue modificado. Para incorporar esta versión a tu copia Git, reemplaza el código y archivos de configuración sin borrar `.git` ni `.env`. Retira la antigua carpeta `functions`, `storage.rules` y `tests/server-parity.test.ts` si permanecen tras copiar; esta versión los sustituye. Conserva el nuevo package-lock.json.
+| Carnet | Estudiante |
+| --- | --- |
+| CA242249 | Josué David Cortez Aguilar |
+| DE232708 | Rogers Daniel Deleón Escobar |
 
 ## Funciones
 
-- Registro TECHNICIAN, acceso por correo/Google, recuperación/cambio de contraseña y cierre de sesión.
-- Inventario, lectura QR/códigos, equipos serializados y consumibles.
-- Proyectos, asignación administrativa de técnicos, alertas e historial persistente.
-- Salida, instalación y devolución mediante transacciones Firestore.
-- Miniatura opcional de fotografía JPEG de hasta 180.000 caracteres, guardada en el documento del movimiento. No utiliza Storage. Es una solución para evidencia pequeña en esta demo, no un repositorio de fotografías originales.
+Acceso por correo y Google, registro técnico, recuperación/cambio de contraseña, catálogo, lectura QR/código de barras, proyectos, alertas, salidas, instalaciones, devoluciones e historial. Las evidencias son miniaturas JPEG en Firestore; no se usa Cloud Storage. Las entradas y traslados registrados desde la web aparecen en el historial de administración y bodega.
 
-## Datos y autorización
+## Instalación
 
-Colecciones `users`, `equipment`, `projects`, `assignments`, `movements`. Los modelos visibles de la app se conservan; el servicio reconstruye Database a partir de las colecciones. No se usa el agregado `stockroom/state` de la versión Blaze. Si solo creaste la base vacía, como en el flujo guiado, no necesitas migrar datos.
+Node 22.13.1 o superior.
 
-Las reglas verifican que inventario, asignación e historial se actualicen conjuntamente, cantidades positivas/stock no negativo, técnico y proyecto válidos, rol, devolución y campos inmutables. El historial no admite edición/borrado desde la app. Cada movimiento conserva `actorUserId`, `responsibleUserId` y `createdAt` con marca de tiempo del servidor. La hora local `date` facilita compatibilidad con la interfaz y no debe utilizarse como reloj de auditoría.
+```powershell
+npm ci
+Copy-Item .env.example .env
+npm run check
+```
 
-Como en la demo previa, los miembros activos comparten catálogo y directorio de Dtech; el técnico tiene una vista filtrada de sus proyectos/asignaciones. No es aislamiento de lectura por técnico ni un sistema multiorganización. El registro de cuenta técnica es abierto; no recibe proyectos automáticamente. Para producción se requiere aprobar miembros y diseñar permisos de lectura específicos. ADMIN y WAREHOUSE se asignan fuera del cliente, desde Firebase Console o la herramienta administrativa de demostración.
+Completar EXPO_PUBLIC_FIREBASE_* con la app web de stockroom-dps. Mantener EXPO_PUBLIC_EMULATOR_HOST vacío para Firebase real. Conservar los valores Google y los archivos Firebase locales de la instalación existente. No colocar claves administrativas ni contraseñas en .env.
 
-El ID de reintento se mantiene durante la sesión para evitar duplicados si se pierde una respuesta. Si reinicias tras un resultado incierto, verifica el historial antes de repetir. Las operaciones necesitan Internet y no existe una cola offline.
+Correo y Firestore en Expo Go compatible:
+
+```powershell
+npx expo start --go --clear
+```
+
+Google en el APK de desarrollo instalado:
+
+```powershell
+npx expo start --dev-client --clear
+```
+
+Para generar otro APK development:
+
+```powershell
+npx eas-cli build --platform android --profile development
+```
+
+APK autónomo, sin Metro:
+
+```powershell
+npx eas-cli build --platform android --profile preview
+```
+
+Mantener el paquete com.dtech.stockroom y la firma EAS existente. Sus SHA-1/SHA-256 deben estar registrados en Firebase Android. Descargar google-services.json de ese registro y mantener GOOGLE_SERVICES_JSON=./google-services.json. EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID debe ser el OAuth client ID de tipo Web. No es un client secret.
+
+.easignore permite enviar .env y google-services.json a EAS mientras .gitignore los excluye de Git. No incluir claves privadas de cuentas de servicio en la carpeta del proyecto. EAS está sujeto a las cuotas de la cuenta; la aplicación utiliza Firebase Spark sin Functions ni Storage.
+
+## Reglas y datos
+
+Publicar firestore.rules actualizado una sola vez para ambas plataformas. No volver a sembrar el inventario existente. tools es una utilidad local con Admin SDK; no se despliega ni se ejecuta en el teléfono. La clave administrativa se guarda fuera del repositorio.
 
 ## Pruebas
 
@@ -35,15 +63,23 @@ El ID de reintento se mantiene durante la sesión para evitar duplicados si se p
 npm run check
 npm --prefix tools ci
 npm run test:firebase
-npm run export:web
+npx expo install --check
 ```
 
-`tools` solo contiene utilidades locales para preparar datos y pruebas; no se despliega. No se ejecuta en el teléfono ni requiere Blaze.
+Las pruebas Firestore requieren Java 21 y utilizan exclusivamente demo-stockroom-tests. Los rechazos PERMISSION_DENIED son esperados en los casos negativos.
 
-Google nativo sigue requiriendo APK de desarrollo y configuración OAuth/SHA-1. Correo/Firestore pueden probarse con Expo Go compatible con SDK 55. Las miniaturas usan expo-image-manipulator, compatible con esa versión. Spark tiene cuotas gratuitas: no se prometen recursos ilimitados. Permanece en Spark para evitar vincular facturación.
+## Documentación y mockups
 
-## Entrega académica
+- [Arquitectura](docs/ARQUITECTURA.md)
+- [Prueba de integración](docs/PRUEBA_INTEGRACION.md)
+- [Validación](docs/VALIDACION.md)
+- [Prototipo web](docs/mockups/stockroom-web.html)
+- Códigos de demostración: docs/qr
 
-Esta es Etapa 3 — Foro 2. El PDF de investigación Firebase en APA 7 y el video de máximo 15 minutos siguen siendo entregables separados. No se afirma que la web Next.js anterior ya esté conectada al mismo Firebase.
+![Login](docs/mockups/01-login.png)
+![Inicio](docs/mockups/02-inicio.png)
+![Detalle](docs/mockups/04-detalle-equipo.png)
 
-Guías: [Configuración](docs/CONFIGURACION_FIREBASE.md) · [Cambios](docs/CAMBIOS_FORO2.md) · [Validación](docs/VALIDACION.md) · [Video](docs/GUION_VIDEO.md).
+## Colaboración y licencia
+
+Cada integrante mantiene rama y commits propios; la integración se realiza mediante pull request. [CC BY-NC-SA 4.0](LICENSE).

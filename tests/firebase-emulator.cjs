@@ -51,6 +51,38 @@ async function main() {
   await assertFails(updateDoc(doc(tech,'movements',win),{quantity:100}));
   await assertFails(setDoc(doc(tech,'movements','standalone'),{id:'standalone',type:'EXIT',actorUserId:'USR-003',quantity:1}));
   console.log('PASS: autor falsificado, historial alterado y movimiento sin transacción rechazados.');
+  async function warehouseSave(context,type,equipmentId,quantity,destination,id,tamper={}) {
+   const db=context;
+   return runTransaction(db,async tx=>{
+    const er=doc(db,'equipment',equipmentId),mr=doc(db,'movements',id);
+    const [e,m]=await Promise.all([tx.get(er),tx.get(mr)]);if(m.exists())return;
+    const o=e.data(),n={...o,stock:type==='ENTRY'?o.stock+quantity:o.stock,location:type==='TRANSFER'?destination:o.location,lastMovementId:id};
+    tx.set(er,n);tx.set(mr,{id,type,equipmentId,quantity,origin:type==='ENTRY'?'Proveedor':o.location,destination:n.location,responsibleUserId:'USR-001',responsibleName:demoUsers[0].name,actorUserId:'USR-001',date:new Date().toISOString(),notes:'Prueba de integración',createdAt:serverTimestamp(),...tamper});
+   });
+  }
+  await assertSucceeds(warehouseSave(admin,'ENTRY','MAT-003',5,'','admin-entry-1'));
+  let stock=(await getDoc(doc(admin,'equipment','MAT-003'))).data().stock;
+  await assertSucceeds(warehouseSave(admin,'ENTRY','MAT-003',5,'','admin-entry-1'));
+  assert.equal((await getDoc(doc(admin,'equipment','MAT-003'))).data().stock,stock);
+  await assertSucceeds(warehouseSave(admin,'TRANSFER','MAT-003',stock,'Bodega secundaria','admin-transfer-1'));
+  await assertFails(warehouseSave(admin,'TRANSFER','MAT-003',1,'Otra bodega','admin-transfer-invalid'));
+  await assertFails(warehouseSave(tech,'ENTRY','MAT-003',3,'','tech-entry'));
+  await assertFails(warehouseSave(admin,'ENTRY','EQ-001',1,'','entry-installed'));
+  await assertFails(warehouseSave(admin,'ENTRY','MAT-003',-1,'','entry-negative'));
+  const newEquipment={id:'MAT-TEST',code:'MAT-TEST',name:'Consumible de prueba',category:'Pruebas',brand:'Dtech',model:'Demo',kind:'CONSUMABLE',stock:0,maintenanceStock:0,minimumStock:2,location:'Bodega principal',status:'IN_STOCK'};
+  await assertSucceeds(setDoc(doc(admin,'equipment','MAT-TEST'),newEquipment));
+  await assertFails(setDoc(doc(tech,'equipment','MAT-TEST2'),{...newEquipment,id:'MAT-TEST2',code:'MAT-TEST2'}));
+  await assertFails(setDoc(doc(admin,'equipment','MAT-BAD'),{...newEquipment,id:'MAT-BAD',code:'MAT-BAD',stock:500}));
+  await assertSucceeds(setDoc(doc(admin,'projects','PRJ-TEST'),{id:'PRJ-TEST',name:'Proyecto prueba',client:'Cliente demo',location:'Sitio',status:'PENDING',technicianIds:[]}));
+  await assertFails(setDoc(doc(tech,'projects','PRJ-TEST2'),{id:'PRJ-TEST2',name:'Proyecto prueba',client:'Cliente demo',location:'Sitio',status:'PENDING',technicianIds:[]}));
+  await assertSucceeds(updateDoc(doc(admin,'projects','PRJ-TEST'),{status:'IN_PROGRESS'}));
+  await assertFails(updateDoc(doc(tech,'projects','PRJ-TEST'),{status:'CLOSED'}));
+  await assertFails(updateDoc(doc(admin,'users','USR-001'),{role:'TECHNICIAN'}));
+  await assertSucceeds(updateDoc(doc(admin,'users','USR-004'),{active:false}));
+  const inactive=env.authenticatedContext('USR-004',{email:'maria@dtech.com'}).firestore();
+  await assertFails(getDoc(doc(inactive,'equipment','MAT-003')));
+  console.log('PASS: entradas, reintento idempotente, traslados completos, creación sin stock, proyectos, administración y cuentas inactivas.');
+
  } finally {await env.cleanup();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
