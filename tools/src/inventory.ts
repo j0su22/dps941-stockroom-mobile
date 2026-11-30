@@ -72,7 +72,7 @@ export function applyMovement(db: Database, input: MovementInput, actor: User, u
     } else {
       if (!input.reason?.trim() || input.reason.length > 200) throw new Error('Indica un motivo de devolución de hasta 200 caracteres.');
       if (!input.condition || !['GOOD', 'REVIEW', 'DAMAGED'].includes(input.condition)) throw new Error('Selecciona el estado de devolución.');
-      if (input.location !== 'Bodega principal') throw new Error('En este avance las devoluciones se reciben en Bodega principal.');
+      if (input.location !== 'Bodega principal') throw new Error('Las devoluciones se reciben en Bodega principal.');
       assignment.returnedQuantity += input.quantity;
       if (input.condition === 'GOOD') equipment.stock += input.quantity;
       else equipment.maintenanceStock += input.quantity;

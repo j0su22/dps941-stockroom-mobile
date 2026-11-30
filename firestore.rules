@@ -4,6 +4,7 @@ service cloud.firestore {
   function signed() { return request.auth != null; }
   function member() { return signed() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true; }
   function admin() { return member() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN'; }
+  function warehouse() { return member() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['ADMIN','WAREHOUSE']; }
   function movement(id) { return getAfter(/databases/$(database)/documents/movements/$(id)).data; }
   function fresh(id) { return !exists(/databases/$(database)/documents/movements/$(id)); }
   function assigned(m) {
@@ -23,7 +24,10 @@ service cloud.firestore {
     && request.resource.data.id == uid && request.resource.data.email == request.auth.token.email
     && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
     && request.resource.data.role == 'TECHNICIAN' && request.resource.data.active == true;
-   allow update: if signed() && request.auth.uid == uid
+   allow update: if (admin() && request.auth.uid != uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','active'])
+    && request.resource.data.role in ['ADMIN','WAREHOUSE','TECHNICIAN'] && request.resource.data.active is bool)
+    || signed() && request.auth.uid == uid
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
     && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80;
    allow delete: if false;
@@ -38,12 +42,48 @@ service cloud.firestore {
     && request.resource.data.technicianIds.size() == request.resource.data.technicianIds.toSet().size()
     && get(/databases/$(database)/documents/users/$(request.resource.data.addedTechnicianId)).data.role == 'TECHNICIAN'
     && get(/databases/$(database)/documents/users/$(request.resource.data.addedTechnicianId)).data.active == true;
-   allow create, delete: if false;
+   allow create: if admin()
+    && request.resource.data.keys().hasOnly(['id','name','client','location','status','technicianIds'])
+    && request.resource.data.id == id && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+    && request.resource.data.client is string && request.resource.data.client.size() > 0 && request.resource.data.client.size() <= 120
+    && request.resource.data.location is string && request.resource.data.location.size() > 0 && request.resource.data.location.size() <= 120
+    && request.resource.data.status == 'PENDING' && request.resource.data.technicianIds == [];
+   allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+    && request.resource.data.status in ['PENDING','IN_PROGRESS','CLOSED']
+    && resource.data.status != 'CLOSED';
+   allow delete: if false;
   }
   match /equipment/{id} {
    allow read: if member();
-   allow create, delete: if false;
-   allow update: if member() && validEquipment();
+   allow create: if warehouse() && validNewEquipment();
+   allow delete: if false;
+   function validNewEquipment() {
+    let e = request.resource.data;
+    return e.keys().hasOnly(['id','code','name','category','brand','kind','model','serialNumber','macAddress','location','stock','maintenanceStock','minimumStock','status'])
+     && e.id == id && e.code == id && id.matches('[A-Z0-9_-]{1,40}')
+     && e.name is string && e.name.size() > 0 && e.name.size() <= 120
+     && e.category is string && e.category.size() > 0 && e.category.size() <= 80
+     && e.brand is string && e.brand.size() <= 80 && e.model is string && e.model.size() <= 80
+     && e.kind in ['SERIALIZED','CONSUMABLE'] && e.stock == 0 && e.maintenanceStock == 0
+     && e.minimumStock is int && e.minimumStock >= 0 && e.minimumStock <= 1000000
+     && e.location == 'Bodega principal' && e.status == 'IN_STOCK'
+     && (!('serialNumber' in e) || (e.serialNumber is string && e.serialNumber.size() <= 100))
+     && (e.kind != 'SERIALIZED' || ('serialNumber' in e && e.serialNumber.size() > 0))
+     && (!('macAddress' in e) || (e.macAddress is string && e.macAddress.size() <= 100));
+   }
+   allow update: if member() && (validEquipment() || validWarehouseEquipment());
+   function validWarehouseEquipment() {
+    let n = request.resource.data;
+    let o = resource.data;
+    let m = movement(n.lastMovementId);
+    return warehouse() && fresh(n.lastMovementId) && m.type in ['ENTRY','TRANSFER']
+     && m.equipmentId == id && m.actorUserId == request.auth.uid
+     && n.diff(o).affectedKeys().hasOnly(['stock','location','lastMovementId'])
+     && o.status == 'IN_STOCK' && n.stock is int && n.stock >= 0 && n.stock <= 1000000000
+     && (m.type == 'ENTRY' ? n.stock == o.stock + m.quantity && n.location == o.location
+       && (o.kind != 'SERIALIZED' || o.stock == 0 && o.maintenanceStock == 0 && m.quantity == 1)
+      : n.stock == o.stock && m.quantity == o.stock && o.stock > 0 && n.location == m.destination && n.location != o.location);
+   }
    function validEquipment() {
     let n = request.resource.data;
     let o = resource.data;
@@ -52,7 +92,7 @@ service cloud.firestore {
     let quarantine = m.type == 'RETURN' && m.condition in ['REVIEW','DAMAGED'];
     return n.diff(o).affectedKeys().hasOnly(['stock','maintenanceStock','status','location','lastMovementId'])
      && fresh(n.lastMovementId) && m.equipmentId == id && m.actorUserId == request.auth.uid
-     && n.stock is int && n.stock >= 0 && n.maintenanceStock is int && n.maintenanceStock >= 0
+     && n.stock is int && n.stock >= 0 && n.stock <= 1000000000 && n.maintenanceStock is int && n.maintenanceStock >= 0 && n.maintenanceStock <= 1000000000
      && n.stock == o.stock + (returned ? m.quantity : (m.type == 'EXIT' ? -m.quantity : 0))
      && n.maintenanceStock == o.maintenanceStock + (quarantine ? m.quantity : 0)
      && (o.kind != 'SERIALIZED' ? n.status == o.status && n.location == o.location
@@ -91,12 +131,26 @@ service cloud.firestore {
   match /movements/{id} {
    allow read: if member();
    allow update, delete: if false;
-   allow create: if member() && validMovement();
+   allow create: if member() && (validMovement() || validWarehouseMovement());
+   function validWarehouseMovement() {
+    let m = request.resource.data;
+    let e = getAfter(/databases/$(database)/documents/equipment/$(m.equipmentId)).data;
+    let o = get(/databases/$(database)/documents/equipment/$(m.equipmentId)).data;
+    let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    return warehouse() && m.keys().hasOnly(['id','type','equipmentId','quantity','origin','destination','responsibleUserId','responsibleName','actorUserId','date','notes','createdAt'])
+     && m.id == id && m.actorUserId == request.auth.uid && m.responsibleUserId == request.auth.uid && m.responsibleName == u.name
+     && m.type in ['ENTRY','TRANSFER'] && m.quantity is int && m.quantity > 0 && m.quantity <= 1000000000
+     && m.createdAt == request.time && m.date is string && m.date.size() <= 40
+     && m.notes is string && m.notes.size() <= 500
+     && m.destination is string && m.destination.size() > 0 && m.destination.size() <= 120
+     && m.origin == (m.type == 'ENTRY' ? 'Proveedor' : o.location)
+     && m.destination == e.location && e.lastMovementId == id;
+   }
    function validMovement() {
     let m = request.resource.data;
     let e = getAfter(/databases/$(database)/documents/equipment/$(m.equipmentId)).data;
     let a = getAfter(/databases/$(database)/documents/assignments/$(m.assignmentId)).data;
-    return m.keys().hasOnly(['id','type','equipmentId','assignmentId','projectId','quantity','origin','destination','responsibleUserId','responsibleName','actorUserId','date','notes','condition','reason','evidenceUri','createdAt'])
+    return m.type in ['EXIT','INSTALL','RETURN'] && m.keys().hasOnly(['id','type','equipmentId','assignmentId','projectId','quantity','origin','destination','responsibleUserId','responsibleName','actorUserId','date','notes','condition','reason','evidenceUri','createdAt'])
      && m.id == id && m.actorUserId == request.auth.uid && m.createdAt == request.time
      && m.type in ['EXIT','INSTALL','RETURN'] && m.quantity is int && m.quantity > 0
      && m.notes is string && m.notes.size() <= 500

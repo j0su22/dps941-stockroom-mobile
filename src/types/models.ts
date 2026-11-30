@@ -42,10 +42,11 @@ export interface Assignment {
   dueDate?: string;
 }
 export type MovementType = 'EXIT' | 'INSTALL' | 'RETURN';
+export type HistoryMovementType = MovementType | 'ENTRY' | 'TRANSFER';
 export type EquipmentCondition = 'GOOD' | 'REVIEW' | 'DAMAGED';
 export interface Movement {
   id: string;
-  type: MovementType;
+  type: HistoryMovementType;
   equipmentId: string;
   assignmentId: string;
   projectId: string;

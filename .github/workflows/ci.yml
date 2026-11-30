@@ -14,6 +14,11 @@ jobs:
       - run: npm ci
       - run: npm --prefix tools ci
       - run: npm --prefix tools run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm run test:firebase
       - run: npm run check
       - run: npx expo install --check
       - run: npm run export:web
