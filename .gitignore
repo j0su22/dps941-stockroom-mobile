@@ -21,3 +21,16 @@ functions/node_modules/
 
 tools/lib/
 tools/node_modules/
+
+.env*
+!.env.example
+.next/
+node_modules/
+*.tsbuildinfo
+*-debug.log
+
+*service-account*.json
+*firebase-adminsdk*.json
+*.jks
+*.keystore
+credentials.json

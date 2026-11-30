@@ -24,3 +24,8 @@ tools/node_modules/
 
 !.env
 !google-services.json
+
+*firebase-adminsdk*.json
+*.jks
+*.keystore
+credentials.json

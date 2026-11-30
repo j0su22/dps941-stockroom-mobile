@@ -13,5 +13,5 @@ export const ui = StyleSheet.create({
 });
 export const roleLabel = { ADMIN: 'Administrador', WAREHOUSE: 'Encargado de bodega', TECHNICIAN: 'Técnico' };
 export const statusLabel = { IN_STOCK: 'En bodega', ASSIGNED: 'Asignado', INSTALLED: 'Instalado', MAINTENANCE: 'En revisión' };
-export const movementLabel = { EXIT: 'Salida', INSTALL: 'Instalación', RETURN: 'Devolución' };
+export const movementLabel = { ENTRY: 'Entrada', TRANSFER: 'Traslado', EXIT: 'Salida', INSTALL: 'Instalación', RETURN: 'Devolución' };
 export function formatDate(value: string) { return new Date(value).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }); }

@@ -27,7 +27,6 @@ export function errorMessage(error: unknown): string {
     'auth/popup-blocked': 'Permite ventanas emergentes para iniciar sesión con Google.',
     'auth/unauthorized-domain': 'Agrega este dominio a los dominios autorizados de Firebase Authentication.',
     'permission-denied': 'Acceso denegado. Revisa tu cuenta activa y las reglas de Firebase.',
-    'functions/unavailable': 'El servidor no está disponible. Verifica el despliegue de Cloud Functions.',
   };
   return messages[code] || (error instanceof Error ? error.message : 'No fue posible completar la operación.');
 }

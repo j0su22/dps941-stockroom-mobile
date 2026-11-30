@@ -1,39 +1,32 @@
-# Validación Spark 2.1.0
+# Validación de la integración final
 
-## Comprobado
+## Ejecutado en el entorno de desarrollo
 
-- TypeScript cliente sin errores; 14 pruebas unitarias aprobadas (negocio y referencias de la semilla).
-- Empaquetado web y Android aprobado; no equivale a compilar/instalar un APK.
-- Reglas Firestore cargadas en emulador y probadas con contextos autenticados.
-- Lectura sin sesión rechazada; lectura de miembro activo admitida.
-- Cambio de rol y modificación directa de stock rechazados.
-- Técnico no puede agregar técnicos a proyectos; ADMIN sí puede.
-- Dos salidas concurrentes del mismo serial: solo una se confirma, stock final cero.
-- Reintento con el mismo ID no vuelve a descontar.
-- Instalación con miniatura y devolución dañada: escrituras atómicas aprobadas.
-- Alterar autor, editar historial o crear movimiento aislado se rechaza.
+| Comprobación | Resultado |
+| --- | --- |
+| TypeScript web | Sin errores |
+| Pruebas de negocio web | 18 aprobadas |
+| ESLint web | Sin errores ni advertencias |
+| next build | Compilación de producción aprobada |
+| TypeScript móvil | Sin errores |
+| Pruebas de negocio móvil | 14 aprobadas |
+| expo install --check | Dependencias compatibles |
+| Expo export Android/iOS | Bundles generados |
+| Reglas Firestore en emulador | Casos autorizados y rechazos esperados aprobados |
+| UI con React/DOM emulado y Firebase emulado | Flujo admin/técnico aprobado |
 
-Las pruebas de Spark utilizan el SDK cliente y reglas reales del emulador de Firestore. No usan handlers Admin para simular una escritura del teléfono. El servidor Firebase valida las reglas; no se confía solamente en la UI.
+Las pruebas de reglas comprueban lectura sin sesión, cuentas activas, protección de roles y stock, incorporación de técnicos, concurrencia sin sobreventa, reintento idempotente, instalación, cuarentena, historial inmutable y autor falsificado. También comprueban entradas y traslados completos, rechazo de traslados parciales, altas con stock inicial cero, permisos de proyectos, rechazo de autoedición de rol e inactividad.
 
-## Pendiente con tu configuración
+La prueba UI emulada utiliza los componentes React reales con contextos de navegación, Authentication y Firestore locales: acceso por correo admin/técnico, navegación, inventario, reportes, entrada desde formulario, transacciones reales de salida/instalación/devolución, cierre de sesión y opciones por rol. No utiliza respuestas mock para las escrituras. Su semilla y contraseña son exclusivamente sintéticas y locales.
 
-- Login/registro/recuperación y Google real con tu proyecto.
-- Imagen comprimida real de cámara/galería en teléfono y visualización en otro dispositivo.
-- Firma SHA-1/OAuth, compilación APK e instalación.
-- Sincronización visual con dos teléfonos, permisos y lectura QR.
-- iOS en hardware/simulador Apple.
+## Verificaciones que requieren el entorno del equipo
 
-La prueba de miniatura en reglas valida estructura/tamaño, no decodifica una fotografía real. El paquete no habilita facturación y no hizo cambios remotos. El video y documento académico deben registrar resultados reales.
+- Apariencia, responsive y accesibilidad en navegadores reales. El navegador automatizado no pudo ejecutarse por restricciones del entorno; el DOM emulado no valida presentación visual.
+- Google y recuperación de correo desde el dominio final Vercel.
+- Foto real de cámara/galería y sincronización web/teléfono.
+- APK actualizado instalado, firma y conexión a Metro o APK preview autónomo. No se realizó una nueva compilación Gradle/EAS.
+- Dispositivo iOS. El bundle iOS generado no equivale a compilar ni instalar una app iOS.
+- Despliegue Vercel y publicación de las reglas en stockroom-dps.
+- Colaboradores y commits de cada integrante en los repositorios remotos.
 
-## Repetir
-
-```powershell
-npm ci
-npm run check
-npm --prefix tools ci
-npm run test:firebase
-npm run export:web
-npx expo export --platform android --output-dir native-export
-```
-
-Mensajes PERMISSION_DENIED son esperados en pruebas negativas; la suite debe terminar con código 0. Para reglas usa Java 21. El código conserva Expo SDK 55.
+El Google Android de la versión previa fue confirmado por el equipo. No se afirma una nueva prueba contra el proyecto real durante esta integración. No se modificaron datos ni configuración remota.
